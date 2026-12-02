@@ -115,6 +115,7 @@ function Get-AppSetting {
         RemindMinutes = '5'
         SearchDesc    = 'False'
         Region        = ''        # TV region for BBC One, ITV1 and Channel 4 ('' = not chosen yet: London's)
+        RegionAsked   = 'False'   # the first-start region question has been shown
         Hidden        = @()       # channels ticked to start with that were unticked
         Added         = @()       # channels unticked to start with (radio, regional, Sky ...) that were ticked
         Favourites    = @()
@@ -746,7 +747,7 @@ NOW AND NEXT
 Every channel with what's on now (and how long is left) and what's on next. Click either one to see more. It keeps itself up to date.
 
 CHOOSING CHANNELS
-Channels... lists every channel. Tick the ones you want in the guide and untick the rest. Choose Your region there and the guide shows your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, with S4C and BBC Two Wales in Wales and BBC Scotland and BBC ALBA in Scotland; until you choose, it shows London's. You can still tick another region's channel as well. Radio, shopping and Irish channels start unticked. The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
+Channels... lists every channel. Tick the ones you want in the guide and untick the rest. The first time it starts, the guide asks for your TV region; Region... at the top (or Your region in Channels...) changes it any time. Your region gives you your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, with S4C and BBC Two Wales in Wales and BBC Scotland and BBC ALBA in Scotland; until you choose, it shows London's. You can still tick another region's channel as well. Radio, shopping and Irish channels start unticked. The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
 The star makes a channel a favourite: in the Channels window, or the star beside a channel's name in the guide (it shows when the mouse is over the name). Click it again to take it off. Favourites come first in My channels. Show picks My channels, Favourites, or one kind of channel such as Films, Sport or News.
 
 SEARCH
@@ -1795,6 +1796,24 @@ function Test-ChannelShown([Tvg.Channel]$C) {
 
 function Update-ChannelState {
     <# Shown and favourite flags from the settings, the channels in use and the reminder bells. #>
+    # Your region's BBC One, ITV1, Channel 4 (and +1s) take the usual 101-104 places, as on a TV;
+    # Sky's own list only numbers London's that way.
+    if (-not $script:OrigNumber) { $script:OrigNumber = @{}; foreach ($c in $script:Freeview) { $script:OrigNumber[$c.Key] = $c.Number } }
+    $mine = if ($script:Settings.Region) { Get-RegionKey $script:Settings.Region } else { Get-RegionKey 'London' }
+    foreach ($c in $script:Freeview) {
+        $n = $script:OrigNumber[$c.Key]
+        if ($null -eq $n) { continue }
+        if ($mine.Contains($c.Key)) {
+            $k = $c.Key
+            if ($k -match '^fv:BBCOne') { $n = 101 }
+            elseif ($k -match '^fv:BBCTwo') { $n = 102 }
+            elseif ($k -match '^fv:(ITV1Plus1|STV\w*Plus1)') { $n = 203 }
+            elseif ($k -match '^fv:(ITV1|STV|UTV)') { $n = 103 }
+            elseif ($k -match '^fv:Channel4Plus1') { $n = 204 }
+            elseif ($k -match '^fv:Channel4') { $n = 104 }
+        }
+        $c.Number = $n
+    }
     $all = New-Object 'System.Collections.Generic.List[Tvg.Channel]'
     foreach ($c in $script:Freeview) { $all.Add($c) }
     foreach ($c in $script:SkyAll) { if ($script:Added.Contains($c.Key)) { $all.Add($c) } }
@@ -2003,6 +2022,7 @@ function Complete-Load($Job) {
     $keepTop = $script:View.VOffset
     $keepKey = if ($script:Current) { $script:Current.Key } else { $null }
     $script:Freeview = $Job.Freeview
+    $script:OrigNumber = $null
     $script:SkyAll = $Job.SkyAll
     $script:SkyProblem = $Job.SkyProblem
     $script:ListingsTime = $Job.FreeviewTime
@@ -2031,12 +2051,19 @@ function Complete-Load($Job) {
         $notes += "Sky's guide couldn't be reached ($($script:SkyProblem)), so Sky channels may be missing listings. The Freeview and Freesat listings are fine; Refresh tries Sky again."
     }
     if ($notes.Count) { Set-Status ($notes -join ' ') 'Warn'; foreach ($n in $notes) { Write-AppLog $n } }
-    elseif (-not $script:Settings.Region) { Set-Status "Listings up to date. This shows London's BBC One, ITV1 and Channel 4: press Channels... and choose your region to see your own." 'Good' }
+    elseif (-not $script:Settings.Region) { Set-Status "Listings up to date. This shows London's BBC One, ITV1 and Channel 4: press Region... at the top to see your own." 'Good' }
     else { Set-Status "Listings up to date: $($script:Channels.Count) channels with programmes until $(Format-Day $script:View.End)." 'Good' }
 
     $script:LogoJob = [Tvg.Loader]::StartLogos($script:LogosDir, $script:Channels)
     $script:LogosSeen = 0
     $script:JobTimer.Start()
+
+    # First start: ask for the TV region once the guide is on screen (Region... at the top changes it later)
+    if (-not $script:Settings.Region -and $script:Settings.RegionAsked -ne 'True') {
+        $script:Settings.RegionAsked = 'True'
+        Save-AppSetting
+        [void]$script:Window.Dispatcher.BeginInvoke([Action]{ Invoke-Safely { Show-RegionDialog } }, [Windows.Threading.DispatcherPriority]::Background)
+    }
 }
 #endregion CHANNELS
 
@@ -2114,6 +2141,9 @@ STYLES
     <Border DockPanel.Dock="Top" Background="{Card}" BorderBrush="{Line}" BorderThickness="0,0,0,1" Padding="18,12">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="BtnRegion">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE707;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBlock x:Name="TxtRegion" Text="Region..."/></StackPanel>
+          </Button>
           <Button x:Name="BtnChannels" ToolTip="Pick the channels in the guide (Freeview, Freesat and Sky) and your favourites">
             <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBlock Text="Channels..."/></StackPanel>
           </Button>
@@ -2787,7 +2817,7 @@ function Show-ChannelPicker {
     [void]$w.ShowDialog()
     if (-not $script:PickSaved) { return }
 
-    if ($script:Pick.ChRegion.SelectedIndex -gt 0) { $script:Settings.Region = [string]$script:Pick.ChRegion.SelectedItem }
+    if ($script:Pick.ChRegion.SelectedIndex -gt 0) { $script:Settings.Region = [string]$script:Pick.ChRegion.SelectedItem; Update-RegionButton }
     $skyBefore = @(Get-SkySid)
     foreach ($tab in 'Freeview', 'Sky') {
         foreach ($r in $script:PickRows[$tab]) {
@@ -2840,6 +2870,78 @@ STYLES
   </StackPanel>
 </Window>
 '@
+
+$script:RegionXaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        SizeToContent="Height" Width="460" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI" FontSize="14" Background="{Card}" Foreground="{Ink}">
+  <Window.Resources>
+STYLES
+  </Window.Resources>
+  <StackPanel Margin="22,18,22,16">
+    <TextBlock Text="Your TV region" FontSize="18" FontWeight="SemiBold"/>
+    <TextBlock Foreground="{Soft}" TextWrapping="Wrap" Margin="0,8,0,12" LineHeight="20"
+               Text="BBC One, ITV1 and Channel 4 have their own versions for each part of the country, with local news. Pick where you watch and the guide shows yours. Region... at the top changes it any time."/>
+    <Border Style="{StaticResource Card}" Padding="4">
+      <ListBox x:Name="RgList" Height="330" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+    </Border>
+    <TextBlock x:Name="RgInfo" Foreground="{Soft}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+      <Button x:Name="RgOk" Content="Use this region" Style="{StaticResource Accent}" MinWidth="90" IsDefault="True"/>
+      <Button x:Name="RgCancel" Content="Not now" MinWidth="80" Margin="0" IsCancel="True"/>
+    </StackPanel>
+  </StackPanel>
+</Window>
+'@
+
+function Show-RegionDialog {
+    <# Asks for the TV region (on the first start, and from Region... at the top) and applies it. #>
+    if (-not $script:Freeview.Count) { [void](Show-AppMessage 'The listings haven''t loaded yet. Try again in a moment.'); return }
+    $w = New-XamlWindow $script:RegionXaml $script:Window
+    $w.Title = 'Region'
+    $r = @{}
+    foreach ($n in 'RgList', 'RgInfo', 'RgOk', 'RgCancel') { $r[$n] = $w.FindName($n) }
+    $script:Rg = $r
+    foreach ($k in $script:Regions.Keys) { [void]$r.RgList.Items.Add($k) }
+    if ($script:Settings.Region) { $r.RgList.SelectedItem = $script:Settings.Region; $r.RgList.ScrollIntoView($r.RgList.SelectedItem) }
+    $r.RgInfo.Text = if ($script:Settings.Region) { "Now: $($script:Settings.Region)." } else { "Until you choose, the guide shows London's." }
+    $r.RgOk.IsEnabled = [bool]$r.RgList.SelectedItem
+    $r.RgList.Add_SelectionChanged({ $script:Rg.RgOk.IsEnabled = [bool]$script:Rg.RgList.SelectedItem })
+    $r.RgList.Add_MouseDoubleClick({ if ($script:Rg.RgList.SelectedItem) { $script:RgChosen = [string]$script:Rg.RgList.SelectedItem; [Windows.Window]::GetWindow($this).Close() } })
+    $script:RgChosen = ''
+    $r.RgOk.Add_Click({ $script:RgChosen = [string]$script:Rg.RgList.SelectedItem; [Windows.Window]::GetWindow($this).Close() })
+    $r.RgCancel.Add_Click({ [Windows.Window]::GetWindow($this).Close() })
+    $w.Add_ContentRendered({ [void]$script:Rg.RgList.Focus() })
+    [void]$w.ShowDialog()
+    if ($script:RgChosen) { Set-Region $script:RgChosen }
+}
+
+function Set-Region([string]$Region) {
+    <# Ticks the region's versions of the regional channels and unticks the other regions'. #>
+    $all = Get-RegionKey ''; $mine = Get-RegionKey $Region
+    foreach ($k in $all) {
+        $c = $script:ByKey[$k]
+        if (-not $c) { continue }
+        $want = $mine.Contains($k)
+        if ($c.DefaultShown) { if ($want) { [void]$script:Hidden.Remove($k) } else { [void]$script:Hidden.Add($k) } }
+        else { if ($want) { [void]$script:Added.Add($k) } else { [void]$script:Added.Remove($k) } }
+    }
+    $script:Settings.Region = $Region
+    Save-AppSetting
+    $left = $script:View.LeftTime
+    Update-ChannelState
+    Update-ShowList
+    Show-Guide
+    $script:View.ShowTime($left)
+    if ($script:Tab -eq 'Search') { Show-Search }
+    Update-RegionButton
+    Set-Status "Region set to $Region. The guide now shows its BBC One, ITV1 and Channel 4." 'Good'
+}
+
+function Update-RegionButton {
+    $script:UI.TxtRegion.Text = if ($script:Settings.Region) { $script:Settings.Region -replace ' \(.*\)$', '' } else { 'Region...' }
+    $script:UI.BtnRegion.ToolTip = "Your TV region$(if ($script:Settings.Region) { ": $($script:Settings.Region)" }). Click to change it."
+}
 
 function Get-PrintList([datetime]$Day, [int]$FromHour, [bool]$FavsOnly) {
     <# The channels and programmes for a printed listing. The evening runs on to 02:00, as in a paper. #>
@@ -2990,7 +3092,7 @@ function Out-Listing($List, [string]$Heading, [string]$SubHeading, [bool]$WithDe
 # ---------------------------------------------------------------------------
 #  Start
 # ---------------------------------------------------------------------------
-foreach ($v in 'MessageXaml', 'AboutXaml', 'PopupXaml', 'ChannelsXaml', 'PrintXaml') { Set-Variable -Scope Script -Name $v -Value ((Get-Variable -Scope Script -Name $v).Value.Replace('STYLES', $script:Styles)) }
+foreach ($v in 'MessageXaml', 'AboutXaml', 'PopupXaml', 'ChannelsXaml', 'PrintXaml', 'RegionXaml') { Set-Variable -Scope Script -Name $v -Value ((Get-Variable -Scope Script -Name $v).Value.Replace('STYLES', $script:Styles)) }
 try {
     $window = New-XamlWindow $mainXaml.Replace('STYLES', $script:Styles)
     $script:Window = $window
@@ -3013,7 +3115,7 @@ try {
     $icon = Get-AssetImage 'TV-Channel-Guide.ico'
     if ($icon) { $window.Icon = $icon }
     $ui = @{}
-    foreach ($n in 'ImgLogo', 'TxtSummary', 'BtnChannels', 'BtnPrint', 'BtnRefresh', 'BtnLook', 'BtnHelp', 'BtnAbout', 'TxtStatus', 'BtnClearFind', 'TxtFind', 'TxtFindHint',
+    foreach ($n in 'ImgLogo', 'TxtSummary', 'BtnRegion', 'TxtRegion', 'BtnChannels', 'BtnPrint', 'BtnRefresh', 'BtnLook', 'BtnHelp', 'BtnAbout', 'TxtStatus', 'BtnClearFind', 'TxtFind', 'TxtFindHint',
                    'LstTabs', 'ToolBar', 'CmbShow', 'GuideTools', 'LstDays', 'BtnNow', 'BtnTime', 'BtnZoomOut', 'BtnZoomIn', 'GuidePanel', 'GuideHost', 'VBar', 'HBar',
                    'NowPanel', 'TxtNowHead', 'LstNow', 'SearchPanel', 'ChkDesc', 'TxtSearchInfo', 'LstSearch', 'RemindPanel', 'CmbMinutes', 'TxtNoReminders', 'LstReminders',
                    'LoadPanel', 'LoadText', 'BtnRetry', 'TxtPick', 'DetailPanel', 'ImgBox', 'ImgProg', 'DtTitle', 'DtSub', 'DtWhen', 'DtChannel', 'DtFacts', 'DtDesc',
@@ -3067,6 +3169,8 @@ try {
     $ui.BtnHelp.Add_Click({ Show-Help })
     $ui.BtnAbout.Add_Click({ Show-About -Owner $window })
     $ui.BtnChannels.Add_Click({ Invoke-Safely { Show-ChannelPicker } })
+    $ui.BtnRegion.Add_Click({ Invoke-Safely { Show-RegionDialog } })
+    Update-RegionButton
     $ui.BtnPrint.Add_Click({ Invoke-Safely { Show-PrintDialog } })
     $ui.BtnRefresh.Add_Click({ Invoke-Safely { Start-Load $true } })
     $ui.BtnRetry.Add_Click({ $ui.BtnRetry.Visibility = 'Collapsed'; $ui.LoadText.Text = 'Trying again...'; Invoke-Safely { Start-Load $true } })
