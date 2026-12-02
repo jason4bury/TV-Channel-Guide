@@ -16,7 +16,8 @@ TV Channel Guide is a PowerShell/WPF tool that shows a week of UK TV listings on
 - **Now and next**: what's on every channel right now, how long it has left, and what's on after.
 - **Search** for a programme across the whole week, by title or (if you tick it) by what it's about too, with **Clear**.
 - **Programme details**: times, series and episode, new, rating, subtitles, the description, and a picture for Sky programmes. **Other showings** finds it again later in the week.
-- **Your channels**: tick the ones you want in the **Channels** window and drop the rest. Regional BBC One, ITV1 and Channel 4 versions are there for every region; London's are shown to start with. **Show** narrows the guide to films, sport, news, kids and more.
+- **Your region**: choose one of 20 TV regions and the guide shows your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, plus S4C and BBC Two Wales in Wales, and BBC Scotland and BBC ALBA in Scotland. London's are shown until you choose.
+- **Your channels**: tick the ones you want in the **Channels** window and drop the rest. **Show** narrows the guide to films, sport, news, kids and more.
 - **Favourites**: star a channel and it comes first; **Show > Favourites** lists only them.
 - **Reminders**: for one showing or every showing of a programme. A small window pops up a few minutes before it starts (you choose how many) while the guide is open, even minimised.
 - **Printing**: a day's listings for your favourites or all your channels from any time, printed or saved as a web page.
@@ -53,7 +54,7 @@ Double-click **Build.cmd** in the repo folder. It reads `build.json`, checks eve
 ## 🚀 Usage
 
 1. Start TV Channel Guide (the shortcut, the Start menu, or **TV Channel Guide.cmd**). The first start downloads the listings, which takes a few seconds.
-2. Press **Channels...** to tick the channels you watch, find your region's BBC One, ITV1 and Channel 4, add any Sky channels, and star your favourites.
+2. Press **Channels...**, choose **Your region**, tick the channels you watch, add any Sky channels, and star your favourites.
 3. Use the **Guide** tab to browse: the day buttons, **Now**, **Time** and the zoom buttons move you about. Click a programme to see its details on the right.
 4. **Remind me...** on a programme pops up a reminder before it starts, for that showing or every showing. The **Reminders** tab lists them, each with **Remove**.
 5. **Now and next** shows what's on at a glance; type in **Find a programme** to search the week.

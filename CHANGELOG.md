@@ -15,7 +15,8 @@ First release.
 - Now and next for every channel, with time left.
 - Search across the week by title, or by what a programme is about too, with Clear.
 - Programme details with series and episode, new, rating, subtitles, a picture for Sky programmes and Other showings.
-- Channels window: tick the channels you want (regional versions for every region), Sky channels on a tab of their own, find, kinds, Tick all and Untick all.
+- Your region (20 TV regions): shows your local BBC One, ITV1, STV or UTV and Channel 4 (and the Welsh and Scottish channels), London's until you choose.
+- Channels window: tick the channels you want, Sky channels on a tab of their own, find, kinds, Tick all and Untick all.
 - Favourite channels that come first, and Show to narrow the guide to favourites, films, sport, news, kids and more.
 - Reminders for one showing or every showing, popping up a chosen number of minutes before while the guide is open; a Reminders tab with Remove.
 - Print a day's listings for favourites or all your channels, or save them as a web page.

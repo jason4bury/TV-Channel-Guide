@@ -114,6 +114,7 @@ function Get-AppSetting {
         Zoom          = '5'       # grid width: pixels per minute
         RemindMinutes = '5'
         SearchDesc    = 'False'
+        Region        = ''        # TV region for BBC One, ITV1 and Channel 4 ('' = not chosen yet: London's)
         Hidden        = @()       # channels ticked to start with that were unticked
         Added         = @()       # channels unticked to start with (radio, regional, Sky ...) that were ticked
         Favourites    = @()
@@ -153,6 +154,38 @@ $script:Settings = Get-AppSetting
 $script:Hidden = New-KeySet $script:Settings.Hidden
 $script:Added  = New-KeySet $script:Settings.Added
 $script:Favs   = New-KeySet $script:Settings.Favourites
+
+# TV regions: the regional Freeview channels (Freeview-EPG ids) that belong to each one.
+# Picking a region in Channels ticks these and unticks the other regions' versions.
+$script:Regions = [ordered]@{
+    'London'                         = 'BBCOneLondonHD', 'ITV1London', 'ITV1Plus1London', 'Channel4London', 'Channel4Plus1London'
+    'South East (Kent and Sussex)'   = 'BBCOneSouthEast', 'ITV1MeridianE', 'ITV1Plus1Meridian', 'Channel4South', 'Channel4Plus1South'
+    'South (Hampshire and Dorset)'   = 'BBCOneSouth', 'ITV1MeridianS', 'ITV1Plus1Meridian', 'Channel4South', 'Channel4Plus1South'
+    'Thames Valley (Oxford)'         = 'BBCOneSouth', 'ITV1MeridianN', 'ITV1Plus1Meridian', 'Channel4South', 'Channel4Plus1South'
+    'South West (Devon and Cornwall)' = 'BBCOneSouthWest', 'ITV1WestCountry', 'Channel4South', 'Channel4Plus1South'
+    'West (Bristol and Somerset)'    = 'BBCOneWest', 'ITV1West', 'Channel4South', 'Channel4Plus1South'
+    'East (Norfolk and Suffolk)'     = 'BBCOneEast', 'ITV1Anglia', 'Channel4South', 'Channel4Plus1South'
+    'East (Cambridge and Northants)' = 'BBCOneEast', 'ITV1AngliaWest', 'Channel4South', 'Channel4Plus1South'
+    'East Midlands'                  = 'BBCOneEastMidlands', 'ITV1CentralE', 'ITV1Plus1Midlands', 'Channel4Midlands'
+    'West Midlands'                  = 'BBCOneWestMidlands', 'ITV1CentralW', 'ITV1Plus1Midlands', 'Channel4Midlands'
+    'North West'                     = 'BBCOneNorthWest', 'ITV1Granada', 'ITV1Plus1Granada', 'Channel4North', 'Channel4Plus1North'
+    'Yorkshire'                      = 'BBCOneYorkshire', 'ITV1YorkshireWest', 'Channel4North', 'Channel4Plus1North'
+    'Lincolnshire and East Yorkshire' = 'BBCOneYorksLincs', 'ITV1YorkshireEast', 'Channel4North', 'Channel4Plus1North'
+    'North East'                     = 'BBCOneNorthEastCumbria', 'ITV1TyneTees', 'Channel4North', 'Channel4Plus1North'
+    'Cumbria and the Borders'        = 'BBCOneNorthEastCumbria', 'ITV1Border', 'Channel4North', 'Channel4Plus1North'
+    'Wales'                          = 'BBCOneWalesHD', 'BBCTwoWales', 'ITV1Wales', 'S4C', 'Channel4South', 'Channel4Plus1South'
+    'Scotland (Central)'             = 'BBCOneScotHD', 'BBCScotland', 'BBCAlba', 'STVCentral', 'STVCentralPlus1', 'Channel4Scotland', 'Channel4Plus1Scotland'
+    'Scotland (North)'               = 'BBCOneScotHD', 'BBCScotland', 'BBCAlba', 'STVNorth', 'STVNorthPlus1', 'Channel4Scotland', 'Channel4Plus1Scotland'
+    'Northern Ireland'               = 'BBCOneNorthernIreland', 'BBCTwoNorthernIreland', 'UTV', 'Channel4Ulster'
+    'Channel Islands'                = 'BBCOneChannelIslands', 'Channel4South', 'Channel4Plus1South'
+}
+function Get-RegionKey([string]$Region) {
+    <# The channel keys (fv:<id>.uk) for one region, or for every region when $Region is empty. #>
+    $names = if ($Region) { , $Region } else { @($script:Regions.Keys) }
+    $keys = New-KeySet @()
+    foreach ($n in $names) { foreach ($id in @($script:Regions[$n])) { [void]$keys.Add("fv:$id.uk") } }
+    return , $keys
+}
 function Test-DarkLook {
     switch ($script:Settings.Look) {
         'Dark' { return $true }
@@ -713,7 +746,7 @@ NOW AND NEXT
 Every channel with what's on now (and how long is left) and what's on next. Click either one to see more. It keeps itself up to date.
 
 CHOOSING CHANNELS
-Channels... lists every channel. Tick the ones you want in the guide and untick the rest. Regional channels (BBC One, ITV1 and Channel 4 for each part of the country), radio, shopping and Irish channels start unticked, apart from the London versions of the regional ones: find your own region's (type BBC One, say) and tick it. The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
+Channels... lists every channel. Tick the ones you want in the guide and untick the rest. Choose Your region there and the guide shows your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, with S4C and BBC Two Wales in Wales and BBC Scotland and BBC ALBA in Scotland; until you choose, it shows London's. You can still tick another region's channel as well. Radio, shopping and Irish channels start unticked. The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
 The star makes a channel a favourite: in the Channels window, or the star beside a channel's name in the guide (it shows when the mouse is over the name). Click it again to take it off. Favourites come first in My channels. Show picks My channels, Favourites, or one kind of channel such as Films, Sport or News.
 
 SEARCH
@@ -1998,6 +2031,7 @@ function Complete-Load($Job) {
         $notes += "Sky's guide couldn't be reached ($($script:SkyProblem)), so Sky channels may be missing listings. The Freeview and Freesat listings are fine; Refresh tries Sky again."
     }
     if ($notes.Count) { Set-Status ($notes -join ' ') 'Warn'; foreach ($n in $notes) { Write-AppLog $n } }
+    elseif (-not $script:Settings.Region) { Set-Status "Listings up to date. This shows London's BBC One, ITV1 and Channel 4: press Channels... and choose your region to see your own." 'Good' }
     else { Set-Status "Listings up to date: $($script:Channels.Count) channels with programmes until $(Format-Day $script:View.End)." 'Good' }
 
     $script:LogoJob = [Tvg.Loader]::StartLogos($script:LogosDir, $script:Channels)
@@ -2587,6 +2621,11 @@ STYLES
     <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12,9" Margin="0,0,0,10">
       <TextBlock x:Name="ChNote" TextWrapping="Wrap" Foreground="{Soft}" LineHeight="20"/>
     </Border>
+    <DockPanel x:Name="ChRegionRow" DockPanel.Dock="Top" Margin="0,0,0,10">
+      <TextBlock Text="Your region" FontWeight="SemiBold" VerticalAlignment="Center" Margin="2,0,10,0"/>
+      <ComboBox x:Name="ChRegion" Width="300" ToolTip="Ticks your region's BBC One, ITV1 (or STV, UTV) and Channel 4, and unticks the other regions' versions"/>
+      <TextBlock x:Name="ChRegionInfo" Foreground="{Soft}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
       <ComboBox x:Name="ChGroup" DockPanel.Dock="Right" Width="220" Margin="10,0,0,0" ToolTip="Show one kind of channel"/>
       <Grid>
@@ -2636,7 +2675,7 @@ function Show-ChannelPicker {
     $w = New-XamlWindow $script:ChannelsXaml $script:Window
     $w.Title = 'Channels'
     $c = @{}
-    foreach ($n in 'ChTabs', 'ChNote', 'ChGroup', 'ChFind', 'ChFindHint', 'ChSave', 'ChCancel', 'ChTickAll', 'ChUntickAll', 'ChCount', 'ChList', 'ChEmpty') { $c[$n] = $w.FindName($n) }
+    foreach ($n in 'ChTabs', 'ChNote', 'ChRegionRow', 'ChRegion', 'ChRegionInfo', 'ChGroup', 'ChFind', 'ChFindHint', 'ChSave', 'ChCancel', 'ChTickAll', 'ChUntickAll', 'ChCount', 'ChList', 'ChEmpty') { $c[$n] = $w.FindName($n) }
     $script:Pick = $c
 
     $make = {
@@ -2655,7 +2694,7 @@ function Show-ChannelPicker {
     $script:PickTab = 'Freeview'
 
     $script:PickNotes = @{
-        Freeview = 'Freeview and Freesat listings come from the free Freeview-EPG project, updated three times a day. Regional channels (BBC One, ITV1 and Channel 4 for each region), radio, shopping and Irish channels start unticked, apart from the London versions of the regional ones: find yours (type BBC One, say) and tick it.'
+        Freeview = 'Freeview and Freesat listings come from the free Freeview-EPG project, updated three times a day. Pick your region below and the guide shows your local BBC One, ITV1 (or STV or UTV) and Channel 4. Radio, shopping and Irish channels start unticked: tick any you want.'
         Sky = 'These are the Sky channels that aren''t on Freeview or Freesat. Their listings come from the guide on Sky''s own website, fetched only for the channels you tick. It isn''t an official feed, so it could stop working one day; if it does, the guide says so and carries on with everything else.'
     }
     if (-not $script:SkyAll.Count) {
@@ -2678,6 +2717,7 @@ function Show-ChannelPicker {
         $p = $script:Pick
         $rows = $script:PickRows[$script:PickTab]
         $p.ChNote.Text = $script:PickNotes[$script:PickTab]
+        $p.ChRegionRow.Visibility = if ($script:PickTab -eq 'Freeview') { 'Visible' } else { 'Collapsed' }
         $script:PickLoading = $true
         $p.ChGroup.Items.Clear()
         [void]$p.ChGroup.Items.Add('All kinds')
@@ -2701,6 +2741,28 @@ function Show-ChannelPicker {
     $script:PickFill = $fill
 
     $tabs = @([pscustomobject]@{ Key = 'Freeview'; Name = "Freeview and Freesat ($($script:Freeview.Count))" }, [pscustomobject]@{ Key = 'Sky'; Name = "Sky ($($script:SkyAll.Count))" })
+    # Your region: ticks that region's versions of the regional channels and unticks the rest
+    $script:PickLoading = $true
+    [void]$c.ChRegion.Items.Add('Choose your region...')
+    foreach ($r in $script:Regions.Keys) { [void]$c.ChRegion.Items.Add($r) }
+    $c.ChRegion.SelectedIndex = if ($script:Settings.Region -and $script:Regions.Contains($script:Settings.Region)) { $c.ChRegion.Items.IndexOf($script:Settings.Region) } else { 0 }
+    $c.ChRegionInfo.Text = if ($script:Settings.Region) { '' } else { "London's are ticked until you choose." }
+    $script:PickLoading = $false
+    $c.ChRegion.Add_SelectionChanged({
+        if ($script:PickLoading -or $script:Pick.ChRegion.SelectedIndex -lt 1) { return }
+        Invoke-Safely {
+            $region = [string]$script:Pick.ChRegion.SelectedItem
+            $all = Get-RegionKey ''; $mine = Get-RegionKey $region
+            $on = 0
+            foreach ($row in $script:PickRows.Freeview) {
+                if (-not $all.Contains($row.Key)) { continue }
+                $row.Shown = $mine.Contains($row.Key)
+                if ($row.Shown) { $on++ }
+            }
+            $script:Pick.ChRegionInfo.Text = "$on regional channel$(if ($on -ne 1) { 's' }) ticked for $region."
+            & $script:PickCount
+        }
+    })
     $c.ChTabs.DisplayMemberPath = 'Name'
     $c.ChTabs.ItemsSource = $tabs
     $c.ChTabs.SelectedIndex = 0
@@ -2725,6 +2787,7 @@ function Show-ChannelPicker {
     [void]$w.ShowDialog()
     if (-not $script:PickSaved) { return }
 
+    if ($script:Pick.ChRegion.SelectedIndex -gt 0) { $script:Settings.Region = [string]$script:Pick.ChRegion.SelectedItem }
     $skyBefore = @(Get-SkySid)
     foreach ($tab in 'Freeview', 'Sky') {
         foreach ($r in $script:PickRows[$tab]) {
