@@ -116,6 +116,7 @@ function Get-AppSetting {
         SearchDesc    = 'False'
         Region        = ''        # TV region for BBC One, ITV1 and Channel 4 ('' = not chosen yet: London's)
         RegionAsked   = 'False'   # the first-start region question has been shown
+        Watch         = 'Freeview' # Freeview (Freeview/Freesat channels in Freeview order) or Sky (Sky's line-up and numbers)
         Hidden        = @()       # channels ticked to start with that were unticked
         Added         = @()       # channels unticked to start with (radio, regional, Sky ...) that were ticked
         Favourites    = @()
@@ -180,6 +181,55 @@ $script:Regions = [ordered]@{
     'Northern Ireland'               = 'BBCOneNorthernIreland', 'BBCTwoNorthernIreland', 'UTV', 'Channel4Ulster'
     'Channel Islands'                = 'BBCOneChannelIslands', 'Channel4South', 'Channel4Plus1South'
 }
+function ConvertTo-ChannelMatch([string]$Name) {
+    <# A channel name boiled down for matching: "U&Dave HD" -> "uanddave", "E4 +1" -> "e4+1". #>
+    $s = $Name.ToLowerInvariant() -replace '\s+hd$', '' -replace '&', 'and'
+    return ($s -replace '[^a-z0-9+]', '')
+}
+
+# Freeview channel numbers (England, as listed in November 2026). The listings don't carry them,
+# so they're matched by channel name; regional channels are handled in Get-FreeviewNumber.
+$script:FreeviewNumbers = @{}
+foreach ($pair in @(
+        'BBC Two=2', 'BBC Two Wales=2', 'BBC Two NI=2', '5=5', 'Channel 5=5', 'ITV2=6', 'BBC Four=9', 'ITV3=10', 'Sky Mix=11', 'TLC=12', 'E4=13', 'Film4=14',
+        'QVC=16', 'Quest=17', 'More4=18', 'U&Dave=19', 'Dave=19', 'U&Drama=20', 'Drama=20', '5USA=21', 'TJC=22', 'BBC Three=23', 'U&W=25', 'W=25', 'ITV4=26',
+        'U&Yesterday=27', 'Yesterday=27', 'ITV Quiz=28', 'ITV2+1=29', 'E4+1=30', 'E4 Extra=31', '5Star=32', '5Drama=33', 'Great! TV=34', 'Sky Arts=36',
+        'QVC2=37', 'QVC Beauty=37', '5+1=38', 'DMAX=39', 'Quest Red=40', 'Legend=41', 'Great! Action=42', 'Food Network=43', 'Really=44', 'Gemporia=45',
+        '5Action=46', 'Film4+1=47', 'Challenge=48', '4seven=49', 'Great! Mystery=50', 'Ideal World=51', 'Great! Christmas=52', 'That''s TV=56',
+        'U&Eden=57', 'ITV3+1=58', 'ITV4+1=59', 'U&Drama+1=60', 'Great! TV+1=61', 'Blaze=64', 'That''s TV 2=65', 'TBN UK=66', 'True Crime=67',
+        'True Crime Xtra=68', 'Legend Xtra=69', 'Quest+1=70', 'Jewellery Maker=72', 'HobbyMaker=73', 'U&DaveJaVu=74', 'Rewind TV=81',
+        'Talking Pictures TV=82', 'Together TV=83', 'PBS America=84', 'Shop on TV=89', 'Together TV+1=90', 'WildEarth=91', 'Blaze+1=92',
+        'That''s Classics=93', 'High Street TV=95', 'TLC+1=99', 'CBBC=201', 'CBeebies=202', 'Pop=205', 'Tiny Pop=206', 'Pop Up=207',
+        'Ketchup TV=208', 'Ketchup Too=209', 'BBC News=231', 'BBC Parliament=232', 'Sky News=233', 'GB News=236', 'Al Jazeera English=251',
+        'Al Jazeera Arabic=252')) {
+    $i = $pair.LastIndexOf('='); $script:FreeviewNumbers[(ConvertTo-ChannelMatch $pair.Substring(0, $i))] = [int]$pair.Substring($i + 1)
+}
+
+function Get-FreeviewNumber([Tvg.Channel]$C, [bool]$InRegion) {
+    <# The channel's Freeview number, 10000 when it has none. Your region's versions get 1, 3, 4 ... #>
+    $k = $C.Key; $r = $script:Settings.Region
+    $wales = $r -eq 'Wales'; $scot = $r -like 'Scotland*'
+    if ($k -match '^fv:(BBCOne|ITV1|STV|UTV|Channel4|BBCTwo(Wales|NorthernIreland)|S4C|BBCScotland|BBCAlba)') {
+        if (-not $InRegion) { return 10000 }
+        if ($k -match '^fv:BBCOne') { return 1 }
+        if ($k -match '^fv:BBCTwo') { return 2 }
+        if ($k -match '^fv:(ITV1Plus1|STV\w*Plus1)') { return 35 }
+        if ($k -match '^fv:(ITV1|STV|UTV)') { return 3 }
+        if ($k -match '^fv:Channel4Plus1') { return 15 }
+        if ($k -match '^fv:Channel4') { if ($wales) { return 7 } else { return 4 } }
+        if ($k -match '^fv:S4C') { return 4 }
+        if ($k -match '^fv:BBCScotland') { return 9 }
+        if ($k -match '^fv:BBCAlba') { return 7 }
+    }
+    $m = ConvertTo-ChannelMatch $C.Name
+    $n = $script:FreeviewNumbers[$m]
+    if ($null -eq $n) { return 10000 }
+    # "E4 HD" next to "E4": the number belongs to the one Freeview carries, the plain one
+    if ($C.Name -match '\sHD$' -and $script:PlainNames.Contains($m)) { return 10000 }
+    if ($scot -and $n -eq 9) { return 24 }   # BBC Four moves to 24 in Scotland
+    return $n
+}
+
 function Get-RegionKey([string]$Region) {
     <# The channel keys (fv:<id>.uk) for one region, or for every region when $Region is empty. #>
     $names = if ($Region) { , $Region } else { @($script:Regions.Keys) }
@@ -747,7 +797,7 @@ NOW AND NEXT
 Every channel with what's on now (and how long is left) and what's on next. Click either one to see more. It keeps itself up to date.
 
 CHOOSING CHANNELS
-Channels... lists every channel. Tick the ones you want in the guide and untick the rest. The first time it starts, the guide asks for your TV region; Region... at the top (or Your region in Channels...) changes it any time. Your region gives you your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, with S4C and BBC Two Wales in Wales and BBC Scotland and BBC ALBA in Scotland; until you choose, it shows London's. You can still tick another region's channel as well. Radio, shopping and Irish channels start unticked. The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
+Channels... lists every channel. Tick the ones you want in the guide and untick the rest. The first time it starts, the guide asks how you watch (Freeview or Freesat, or Sky) and your TV region; the Your TV button at the top changes them any time (Your region in Channels... changes the region too). On Freeview the channels come in Freeview's order and numbers; on Sky they come in Sky's order and numbers, and the Sky tab in Channels... adds Sky's own channels. Your region gives you your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, with S4C and BBC Two Wales in Wales and BBC Scotland and BBC ALBA in Scotland; until you choose, it shows London's. You can still tick another region's channel as well. Radio, shopping and Irish channels start unticked. The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
 The star makes a channel a favourite: in the Channels window, or the star beside a channel's name in the guide (it shows when the mouse is over the name). Click it again to take it off. Favourites come first in My channels. Show picks My channels, Favourites, or one kind of channel such as Films, Sport or News.
 
 SEARCH
@@ -890,7 +940,8 @@ public class Channel {
     public string Name { get; set; }
     public string Source { get; set; }   // Freeview or Sky
     public string Group { get; set; }
-    public int Number { get; set; }      // Sky's channel number, used for the order; 10000 when unknown
+    public int Number { get; set; }      // channel number (Freeview or Sky, as watched), used for the order; 10000 when unknown
+    public string NumText { get; set; }  // "Freeview 1", "Sky 101" or null
     public string SkySid { get; set; }
     public string LogoUrl { get; set; }
     public bool DefaultShown { get; set; }
@@ -902,8 +953,8 @@ public class Channel {
     public bool HasListings { get { return progs.Count > 0; } }
     public string Info {
         get {
-            string s = Group + "  ·  " + (Source == "Sky" ? "Sky" : "Freeview and Freesat");
-            if (Source == "Sky" && Number > 0 && Number < 10000) s += "  ·  Sky " + Number;
+            string s = Group + "  ·  " + (Source == "Sky" ? "Sky only" : "Freeview and Freesat");
+            if (!string.IsNullOrEmpty(NumText)) s += "  ·  " + NumText;
             return s;
         }
     }
@@ -1666,13 +1717,13 @@ public class GuideView : FrameworkElement {
                 double iw = c.Logo.Width * s, ih = c.Logo.Height * s;
                 dc.DrawImage(c.Logo, new Rect(box.X + (box.Width - iw) / 2, box.Y + (box.Height - ih) / 2, iw, ih));
             } else {
-                string tag = c.Source == "Sky" && c.Number < 10000 ? c.Number.ToString() : "TV";
+                string tag = c.Number < 10000 ? c.Number.ToString() : "TV";
                 var ft = Text(tag, uiBold, 12, Brushes.DimGray, 0);
                 dc.DrawText(ft, new Point(box.X + (box.Width - ft.Width) / 2, box.Y + (box.Height - ft.Height) / 2));
             }
             double room = NameW - 84 - 34;
             dc.DrawText(Text(c.Name, uiBold, 13.5, InkB, room), new Point(84, y + 10));
-            dc.DrawText(Text(c.Group + (c.Source == "Sky" ? "  ·  Sky" : ""), ui, 11.5, SoftB, room), new Point(84, y + 31));
+            dc.DrawText(Text((c.Number < 10000 ? c.Number + "  ·  " : "") + c.Group, ui, 11.5, SoftB, room), new Point(84, y + 31));
             if (c.Favourite || c == hoverChan)
                 dc.DrawText(Text(c.Favourite ? "" : "", icons, 15, c.Favourite ? GoldB : SoftB, 0), new Point(NameW - 30, y + RowH / 2 - 9));
         }
@@ -1800,23 +1851,32 @@ function Update-ChannelState {
     # Sky's own list only numbers London's that way.
     if (-not $script:OrigNumber) { $script:OrigNumber = @{}; foreach ($c in $script:Freeview) { $script:OrigNumber[$c.Key] = $c.Number } }
     $mine = if ($script:Settings.Region) { Get-RegionKey $script:Settings.Region } else { Get-RegionKey 'London' }
+    $onSky = $script:Settings.Watch -eq 'Sky'
+    $script:PlainNames = New-KeySet @($script:Freeview | Where-Object { $_.Name -notmatch '\sHD$' } | ForEach-Object { ConvertTo-ChannelMatch $_.Name })
     foreach ($c in $script:Freeview) {
         $n = $script:OrigNumber[$c.Key]
-        if ($null -eq $n) { continue }
-        if ($mine.Contains($c.Key)) {
-            $k = $c.Key
-            if ($k -match '^fv:BBCOne') { $n = 101 }
-            elseif ($k -match '^fv:BBCTwo') { $n = 102 }
-            elseif ($k -match '^fv:(ITV1Plus1|STV\w*Plus1)') { $n = 203 }
-            elseif ($k -match '^fv:(ITV1|STV|UTV)') { $n = 103 }
-            elseif ($k -match '^fv:Channel4Plus1') { $n = 204 }
-            elseif ($k -match '^fv:Channel4') { $n = 104 }
+        if ($null -eq $n) { $n = 10000 }
+        if ($onSky) {
+            if ($mine.Contains($c.Key)) {
+                $k = $c.Key
+                if ($k -match '^fv:BBCOne') { $n = 101 }
+                elseif ($k -match '^fv:BBCTwo') { $n = 102 }
+                elseif ($k -match '^fv:(ITV1Plus1|STV\w*Plus1)') { $n = 203 }
+                elseif ($k -match '^fv:(ITV1|STV|UTV)') { $n = 103 }
+                elseif ($k -match '^fv:Channel4Plus1') { $n = 204 }
+                elseif ($k -match '^fv:Channel4') { $n = 104 }
+            }
+        } else {
+            $n = Get-FreeviewNumber $c $mine.Contains($c.Key)
         }
         $c.Number = $n
+        $c.NumText = if ($n -lt 10000) { "$(if ($onSky) { 'Sky' } else { 'Freeview' }) $n" } else { $null }
     }
+    foreach ($c in $script:SkyAll) { $c.NumText = if ($c.Number -lt 10000) { "Sky $($c.Number)" } else { $null } }
     $all = New-Object 'System.Collections.Generic.List[Tvg.Channel]'
     foreach ($c in $script:Freeview) { $all.Add($c) }
-    foreach ($c in $script:SkyAll) { if ($script:Added.Contains($c.Key)) { $all.Add($c) } }
+    # Sky's own channels only with a Sky box
+    if ($onSky) { foreach ($c in $script:SkyAll) { if ($script:Added.Contains($c.Key)) { $all.Add($c) } } }
     $shown = New-Object 'System.Collections.Generic.List[Tvg.Channel]'
     $script:ByKey = @{}
     foreach ($c in $all) {
@@ -1831,6 +1891,7 @@ function Update-ChannelState {
 }
 
 function Get-SkySid {
+    if ($script:Settings.Watch -ne 'Sky') { return [string[]]@() }
     return [string[]]@($script:Added | Where-Object { $_ -like 'sky:*' } | ForEach-Object { $_.Substring(4) })
 }
 
@@ -2051,14 +2112,14 @@ function Complete-Load($Job) {
         $notes += "Sky's guide couldn't be reached ($($script:SkyProblem)), so Sky channels may be missing listings. The Freeview and Freesat listings are fine; Refresh tries Sky again."
     }
     if ($notes.Count) { Set-Status ($notes -join ' ') 'Warn'; foreach ($n in $notes) { Write-AppLog $n } }
-    elseif (-not $script:Settings.Region) { Set-Status "Listings up to date. This shows London's BBC One, ITV1 and Channel 4: press Region... at the top to see your own." 'Good' }
+    elseif (-not $script:Settings.Region) { Set-Status "Listings up to date. This shows London's BBC One, ITV1 and Channel 4: press the Your TV button at the top to choose your region and Freeview or Sky." 'Good' }
     else { Set-Status "Listings up to date: $($script:Channels.Count) channels with programmes until $(Format-Day $script:View.End)." 'Good' }
 
     $script:LogoJob = [Tvg.Loader]::StartLogos($script:LogosDir, $script:Channels)
     $script:LogosSeen = 0
     $script:JobTimer.Start()
 
-    # First start: ask for the TV region once the guide is on screen (Region... at the top changes it later)
+    # First start: ask for the TV region once the guide is on screen (the Your TV button at the top changes it later)
     if (-not $script:Settings.Region -and $script:Settings.RegionAsked -ne 'True') {
         $script:Settings.RegionAsked = 'True'
         Save-AppSetting
@@ -2770,7 +2831,9 @@ function Show-ChannelPicker {
     }
     $script:PickFill = $fill
 
-    $tabs = @([pscustomobject]@{ Key = 'Freeview'; Name = "Freeview and Freesat ($($script:Freeview.Count))" }, [pscustomobject]@{ Key = 'Sky'; Name = "Sky ($($script:SkyAll.Count))" })
+    $tabs = @([pscustomobject]@{ Key = 'Freeview'; Name = "Freeview and Freesat ($($script:Freeview.Count))" })
+    # Sky's own channels only for Sky viewers (Your TV at the top switches)
+    if ($script:Settings.Watch -eq 'Sky') { $tabs += [pscustomobject]@{ Key = 'Sky'; Name = "Sky ($($script:SkyAll.Count))" } }
     # Your region: ticks that region's versions of the regional channels and unticks the rest
     $script:PickLoading = $true
     [void]$c.ChRegion.Items.Add('Choose your region...')
@@ -2879,15 +2942,22 @@ $script:RegionXaml = @'
 STYLES
   </Window.Resources>
   <StackPanel Margin="22,18,22,16">
-    <TextBlock Text="Your TV region" FontSize="18" FontWeight="SemiBold"/>
-    <TextBlock Foreground="{Soft}" TextWrapping="Wrap" Margin="0,8,0,12" LineHeight="20"
-               Text="BBC One, ITV1 and Channel 4 have their own versions for each part of the country, with local news. Pick where you watch and the guide shows yours. Region... at the top changes it any time."/>
+    <TextBlock Text="Your TV" FontSize="18" FontWeight="SemiBold"/>
+    <TextBlock Style="{StaticResource Label}" Text="I watch on"/>
+    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+      <RadioButton x:Name="RgFreeview" Content="Freeview or Freesat" Margin="0,0,24,0" VerticalContentAlignment="Center"/>
+      <RadioButton x:Name="RgSky" Content="Sky" VerticalContentAlignment="Center"/>
+    </StackPanel>
+    <TextBlock x:Name="RgWatchInfo" Foreground="{Soft}" TextWrapping="Wrap" Margin="0,6,0,0" LineHeight="20"/>
+    <TextBlock Style="{StaticResource Label}" Text="My region"/>
+    <TextBlock Foreground="{Soft}" TextWrapping="Wrap" Margin="0,2,0,8" LineHeight="20"
+               Text="BBC One, ITV1 and Channel 4 have their own versions for each part of the country, with local news. Pick where you watch and the guide shows yours."/>
     <Border Style="{StaticResource Card}" Padding="4">
-      <ListBox x:Name="RgList" Height="330" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+      <ListBox x:Name="RgList" Height="250" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
     </Border>
     <TextBlock x:Name="RgInfo" Foreground="{Soft}" TextWrapping="Wrap" Margin="0,10,0,0"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-      <Button x:Name="RgOk" Content="Use this region" Style="{StaticResource Accent}" MinWidth="90" IsDefault="True"/>
+      <Button x:Name="RgOk" Content="OK" Style="{StaticResource Accent}" MinWidth="90" IsDefault="True"/>
       <Button x:Name="RgCancel" Content="Not now" MinWidth="80" Margin="0" IsCancel="True"/>
     </StackPanel>
   </StackPanel>
@@ -2895,16 +2965,24 @@ STYLES
 '@
 
 function Show-RegionDialog {
-    <# Asks for the TV region (on the first start, and from Region... at the top) and applies it. #>
+    <# Asks how you watch (Freeview or Sky) and your TV region: on the first start, and from the button at the top. #>
     if (-not $script:Freeview.Count) { [void](Show-AppMessage 'The listings haven''t loaded yet. Try again in a moment.'); return }
     $w = New-XamlWindow $script:RegionXaml $script:Window
-    $w.Title = 'Region'
+    $w.Title = 'Your TV'
     $r = @{}
-    foreach ($n in 'RgList', 'RgInfo', 'RgOk', 'RgCancel') { $r[$n] = $w.FindName($n) }
+    foreach ($n in 'RgFreeview', 'RgSky', 'RgWatchInfo', 'RgList', 'RgInfo', 'RgOk', 'RgCancel') { $r[$n] = $w.FindName($n) }
     $script:Rg = $r
     foreach ($k in $script:Regions.Keys) { [void]$r.RgList.Items.Add($k) }
     if ($script:Settings.Region) { $r.RgList.SelectedItem = $script:Settings.Region; $r.RgList.ScrollIntoView($r.RgList.SelectedItem) }
     $r.RgInfo.Text = if ($script:Settings.Region) { "Now: $($script:Settings.Region)." } else { "Until you choose, the guide shows London's." }
+    $script:RgWatchNote = {
+        $script:Rg.RgWatchInfo.Text = if ($script:Rg.RgSky.IsChecked) { 'Channels in Sky''s order and numbers (101, 102 ...), and Sky''s own channels to tick in Channels... .' }
+                                      else { 'Channels in Freeview''s order and numbers (1, 2, 3 ...). Freesat viewers: the channels are the same, only the numbers differ.' }
+    }
+    if ($script:Settings.Watch -eq 'Sky') { $r.RgSky.IsChecked = $true } else { $r.RgFreeview.IsChecked = $true }
+    & $script:RgWatchNote
+    $r.RgFreeview.Add_Checked({ & $script:RgWatchNote })
+    $r.RgSky.Add_Checked({ & $script:RgWatchNote })
     $r.RgOk.IsEnabled = [bool]$r.RgList.SelectedItem
     $r.RgList.Add_SelectionChanged({ $script:Rg.RgOk.IsEnabled = [bool]$script:Rg.RgList.SelectedItem })
     $r.RgList.Add_MouseDoubleClick({ if ($script:Rg.RgList.SelectedItem) { $script:RgChosen = [string]$script:Rg.RgList.SelectedItem; [Windows.Window]::GetWindow($this).Close() } })
@@ -2913,11 +2991,11 @@ function Show-RegionDialog {
     $r.RgCancel.Add_Click({ [Windows.Window]::GetWindow($this).Close() })
     $w.Add_ContentRendered({ [void]$script:Rg.RgList.Focus() })
     [void]$w.ShowDialog()
-    if ($script:RgChosen) { Set-Region $script:RgChosen }
+    if ($script:RgChosen) { Set-Region $script:RgChosen $(if ($r.RgSky.IsChecked) { 'Sky' } else { 'Freeview' }) }
 }
 
-function Set-Region([string]$Region) {
-    <# Ticks the region's versions of the regional channels and unticks the other regions'. #>
+function Set-Region([string]$Region, [string]$Watch = $script:Settings.Watch) {
+    <# Ticks the region's versions of the regional channels, unticks the other regions', and switches Freeview/Sky. #>
     $all = Get-RegionKey ''; $mine = Get-RegionKey $Region
     foreach ($k in $all) {
         $c = $script:ByKey[$k]
@@ -2926,7 +3004,9 @@ function Set-Region([string]$Region) {
         if ($c.DefaultShown) { if ($want) { [void]$script:Hidden.Remove($k) } else { [void]$script:Hidden.Add($k) } }
         else { if ($want) { [void]$script:Added.Add($k) } else { [void]$script:Added.Remove($k) } }
     }
+    $skyBefore = @(Get-SkySid)
     $script:Settings.Region = $Region
+    $script:Settings.Watch = $Watch
     Save-AppSetting
     $left = $script:View.LeftTime
     Update-ChannelState
@@ -2934,13 +3014,17 @@ function Set-Region([string]$Region) {
     Show-Guide
     $script:View.ShowTime($left)
     if ($script:Tab -eq 'Search') { Show-Search }
+    if ($script:Tab -eq 'Now') { Show-NowNext }
     Update-RegionButton
-    Set-Status "Region set to $Region. The guide now shows its BBC One, ITV1 and Channel 4." 'Good'
+    Set-Status "Your TV: $Region on $(if ($Watch -eq 'Sky') { 'Sky' } else { 'Freeview' }). The guide shows its BBC One, ITV1 and Channel 4." 'Good'
+    $newSky = @(Get-SkySid | Where-Object { $skyBefore -notcontains $_ })
+    if ($newSky.Count) { Start-Load $false; Set-Status "Getting the listings for $($newSky.Count) Sky channel$(if ($newSky.Count -ne 1) { 's' })..." }
 }
 
 function Update-RegionButton {
-    $script:UI.TxtRegion.Text = if ($script:Settings.Region) { $script:Settings.Region -replace ' \(.*\)$', '' } else { 'Region...' }
-    $script:UI.BtnRegion.ToolTip = "Your TV region$(if ($script:Settings.Region) { ": $($script:Settings.Region)" }). Click to change it."
+    $watch = if ($script:Settings.Watch -eq 'Sky') { 'Sky' } else { 'Freeview' }
+    $script:UI.TxtRegion.Text = if ($script:Settings.Region) { "$($script:Settings.Region -replace ' \(.*\)$', '')  ·  $watch" } else { "Your TV...  ·  $watch" }
+    $script:UI.BtnRegion.ToolTip = "How you watch and your TV region$(if ($script:Settings.Region) { ": $($script:Settings.Region) on $watch" }). Click to change them."
 }
 
 function Get-PrintList([datetime]$Day, [int]$FromHour, [bool]$FavsOnly) {
@@ -3112,8 +3196,12 @@ try {
     }
     $zoom = [Math]::Max(1.0, [Math]::Min(1.3, $area.Width / 1900.0))
     if ($zoom -gt 1.01) { $window.FindName('Root').LayoutTransform = New-Object Windows.Media.ScaleTransform $zoom, $zoom }
-    $icon = Get-AssetImage 'TV-Channel-Guide.ico'
-    if ($icon) { $window.Icon = $icon }
+    # The whole .ico (every size), so Windows picks a sharp, full-size taskbar icon instead of stretching the 16 px one
+    $icoPath = Join-Path $script:AssetsDir 'TV-Channel-Guide.ico'
+    if (Test-Path -LiteralPath $icoPath) {
+        try { $window.Icon = [Windows.Media.Imaging.BitmapFrame]::Create((New-Object Uri $icoPath), [Windows.Media.Imaging.BitmapCreateOptions]::None, [Windows.Media.Imaging.BitmapCacheOption]::OnLoad) }
+        catch { $icon = Get-AssetImage 'TV-Channel-Guide.ico'; if ($icon) { $window.Icon = $icon } }
+    }
     $ui = @{}
     foreach ($n in 'ImgLogo', 'TxtSummary', 'BtnRegion', 'TxtRegion', 'BtnChannels', 'BtnPrint', 'BtnRefresh', 'BtnLook', 'BtnHelp', 'BtnAbout', 'TxtStatus', 'BtnClearFind', 'TxtFind', 'TxtFindHint',
                    'LstTabs', 'ToolBar', 'CmbShow', 'GuideTools', 'LstDays', 'BtnNow', 'BtnTime', 'BtnZoomOut', 'BtnZoomIn', 'GuidePanel', 'GuideHost', 'VBar', 'HBar',
