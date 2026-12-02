@@ -1,0 +1,21 @@
+{
+  "AppName": "TV Channel Guide",
+  "EntryScript": "src\\TV-Channel-Guide.ps1",
+  "Icon": "assets\\TV-Channel-Guide.ico",
+  "Side": "Home",
+  "Description": "PowerShell/WPF tool for browsing UK TV listings",
+  "RequireAdmin": false,
+  "Release": {
+    "Files": {
+      "TV-Channel-Guide.ps1": "src\\TV-Channel-Guide.ps1",
+      "New-TVChannelGuideShortcut.ps1": "src\\New-TVChannelGuideShortcut.ps1",
+      "TV Channel Guide.cmd": "release\\TV Channel Guide.cmd",
+      "assets\\TV-Channel-Guide.ico": "assets\\TV-Channel-Guide.ico",
+      "assets\\TV-Channel-Guide.png": "assets\\TV-Channel-Guide.png",
+      "README.md": "README.md",
+      "CHANGELOG.md": "CHANGELOG.md",
+      "LICENSE": "LICENSE"
+    },
+    "Shortcut": "New-TVChannelGuideShortcut.ps1"
+  }
+}

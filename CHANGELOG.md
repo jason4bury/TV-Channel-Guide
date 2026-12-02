@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with versions numbered
+`<major>.<minor>` and a two-digit minor (v1.00, v1.01 ... v1.10) to match the release folder names.
+
+## [Unreleased]
+
+## [1.00] - 2026-12-02
+First release.
+
+### Added
+- A week of free UK TV listings: Freeview and Freesat channels from the Freeview-EPG project, and any Sky channels you tick from the guide on Sky's website.
+- Channel grid with a now line, drag and wheel scrolling, zoom, day buttons, Now and a time of day.
+- Now and next for every channel, with time left.
+- Search across the week by title, or by what a programme is about too, with Clear.
+- Programme details with series and episode, new, rating, subtitles, a picture for Sky programmes and Other showings.
+- Channels window: tick the channels you want (regional versions for every region), Sky channels on a tab of their own, find, kinds, Tick all and Untick all.
+- Favourite channels that come first, and Show to narrow the guide to favourites, films, sport, news, kids and more.
+- Reminders for one showing or every showing, popping up a chosen number of minutes before while the guide is open; a Reminders tab with Remove.
+- Print a day's listings for favourites or all your channels, or save them as a web page.
+- Listings kept on the PC so the guide opens straight away and works offline; refreshes itself every eight hours.
+- Remembers the window's size and place; light and dark looks (or follow Windows), Help and an About box.
