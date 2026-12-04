@@ -32,7 +32,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "TV Channel Guide v<version>".
 $script:AppName     = 'TV Channel Guide'
-$script:AppVersion  = '1.00'
+$script:AppVersion  = '1.01'
 $script:Description = 'PowerShell/WPF tool for browsing UK TV listings'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/TV-Channel-Guide'
@@ -797,11 +797,11 @@ NOW AND NEXT
 Every channel with what's on now (and how long is left) and what's on next. Click either one to see more. It keeps itself up to date.
 
 CHOOSING CHANNELS
-Channels... lists every channel. Tick the ones you want in the guide and untick the rest. The first time it starts, the guide asks how you watch (Freeview or Freesat, or Sky) and your TV region; the Your TV button at the top changes them any time (Your region in Channels... changes the region too). On Freeview the channels come in Freeview's order and numbers; on Sky they come in Sky's order and numbers, and the Sky tab in Channels... adds Sky's own channels. Your region gives you your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, with S4C and BBC Two Wales in Wales and BBC Scotland and BBC ALBA in Scotland; until you choose, it shows London's. You can still tick another region's channel as well. Radio, shopping and Irish channels start unticked. The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
+Channels... lists every channel. Tick the ones you want in the guide and untick the rest; Tick all of these and Untick all of these do every channel the list is showing. The first time it starts, the guide asks how you watch (Freeview or Freesat, or Sky) and your TV region; the Your TV button at the top changes them any time (Your region in Channels... changes the region too). On Freeview the channels come in Freeview's order and numbers; on Sky they come in Sky's order and numbers, and the Sky tab in Channels... adds Sky's own channels. Your region gives you your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, with S4C and BBC Two Wales in Wales and BBC Scotland and BBC ALBA in Scotland; until you choose, it shows London's. You can still tick another region's channel as well. Radio, shopping and Irish channels start unticked. The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
 The star makes a channel a favourite: in the Channels window, or the star beside a channel's name in the guide (it shows when the mouse is over the name). Click it again to take it off. Favourites come first in My channels. Show picks My channels, Favourites, or one kind of channel such as Films, Sport or News.
 
 SEARCH
-Type in the find box to find programmes in the next week on the channels in your guide; tick "Search what they're about too" to look in the descriptions as well. Clear empties the box. Other showings (beside a programme) searches for its title.
+Type in the find box to find programmes in the next week on the channels in your guide; tick "Search what they're about too" to look in the descriptions as well. Clear empties the box. Other showings (beside a programme) searches for its title, and Show in the guide jumps to the programme in the grid (a reminder's pop-up has the same button).
 
 REMINDERS
 Remind me... sets a reminder for one showing, or for every showing of a programme on that channel. A reminder pops up a few minutes before the programme starts (the Reminders tab sets how many) while TV Channel Guide is open, even when it's minimised. The Reminders tab lists them; Remove takes one off, and Don't remind me (beside a programme) does the same.

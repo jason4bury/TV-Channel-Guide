@@ -6,7 +6,7 @@
 
 Free UK TV listings for Freeview, Freesat and Sky channels: a channel grid, what's on now and next, search, favourites, reminders and printing.
 
-![Version](https://img.shields.io/badge/version-v1.00-blue) ![Platform](https://img.shields.io/badge/platform-Windows-0078D6) ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE) ![Licence](https://img.shields.io/badge/licence-MIT-green) ![Last commit](https://img.shields.io/github/last-commit/jason4bury/TV-Channel-Guide)
+![Version](https://img.shields.io/badge/version-v1.01-blue) ![Platform](https://img.shields.io/badge/platform-Windows-0078D6) ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE) ![Licence](https://img.shields.io/badge/licence-MIT-green) ![Last commit](https://img.shields.io/github/last-commit/jason4bury/TV-Channel-Guide)
 
 ## ✨ Features
 
@@ -37,7 +37,7 @@ TV Channel Guide is a PowerShell/WPF tool that shows a week of UK TV listings on
 
 ## 📦 Installation
 
-1. Download `TV-Channel-Guide-v1.00.zip` from the [latest release](../../releases/latest) and unzip it wherever you like to keep it.
+1. Download `TV-Channel-Guide-v1.01.zip` from the [latest release](../../releases/latest) and unzip it wherever you like to keep it.
 2. Double-click **TV Channel Guide.cmd** in the unzipped folder. It makes a **TV Channel Guide** shortcut there and in the Start menu, and starts the tool. From then on, use the shortcut, the Start menu or a pinned taskbar button.
 
 Nothing is installed and no Windows settings are changed. The shortcut runs the script with PowerShell's execution policy bypassed for that run only.

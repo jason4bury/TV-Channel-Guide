@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.01] - 2026-12-04
+
+### Changed
+- Help names Show in the guide and Tick all / Untick all of these.
+
 ## [1.00] - 2026-12-02
 First release.
 
