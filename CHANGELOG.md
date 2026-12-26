@@ -8,8 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [1.02] - 2026-12-26
 
+### Fixed
+- If the Freeview channel list can't be updated or read, or a saved Sky listings file can't be read, the app now writes why in its log instead of saying nothing. Nothing on screen changes.
+
 ### Changed
-- Tidied the code: the few places where the app deliberately lets a small problem pass (for example when Windows has no light/dark setting to read) now say why. Nothing you see changes.
+- Tidied the code: the few places where the app deliberately lets a small problem pass (for example when Windows has no light/dark setting to read) now say why (now including old listings files and channel logos). Nothing you see changes.
 
 ## [1.01] - 2026-12-04
 

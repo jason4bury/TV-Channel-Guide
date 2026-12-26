@@ -1187,16 +1187,20 @@ public static class Listings {
     static readonly Regex KidsRx = new Regex(@"CBBC|CBeebies|KIDS|Cartoon|Nick|Boomerang|Disney Jr|POP\b", RegexOptions.IgnoreCase);
     static readonly Regex RegionalRx = new Regex(@"^BBC One (?!London)|^BBC Two (NI|Wales)|^ITV1 (?!London)|^ITV\+1 (?!London)|^Channel 4 (?!London)|^Channel 4\+1 (?!London)|^STV|^UTV$|^BBC Scotland|^BBC ALBA|^S4C$", RegexOptions.IgnoreCase);
 
+    /// <summary>Why the last ApplyChannelInfo couldn't read the channel list (null when it could), for the log.</summary>
+    public static string ChannelInfoProblem;
+
     /// <summary>Groups, order, Sky service ids and which channels are shown to start with.</summary>
     public static void ApplyChannelInfo(List<Channel> fv, string channelsJson, Dictionary<string, SkyService> services) {
         var map = new Dictionary<string, Dictionary<string, object>>();
+        ChannelInfoProblem = null;
         if (!string.IsNullOrEmpty(channelsJson)) {
             try {
                 var root = Json().DeserializeObject(channelsJson) as Dictionary<string, object>;
                 object arr;
                 if (root != null && root.TryGetValue("channels", out arr) && arr is object[])
                     foreach (object o in (object[])arr) { var d = o as Dictionary<string, object>; string id = d == null ? null : Str(d, "xmltv_id"); if (id != null) map[id] = d; }
-            } catch { }
+            } catch (Exception e) { ChannelInfoProblem = e.Message; }
         }
         foreach (Channel c in fv) {
             Dictionary<string, object> info;
@@ -1347,6 +1351,7 @@ public class LoadJob {
     public string Error;
     public string SkyProblem;
     public readonly List<string> Notes = new List<string>();
+    public readonly List<string> LogOnly = new List<string>();   // written to the log only, never shown
     public List<Channel> Freeview;
     public List<Channel> SkyAll;
     public DateTime FreeviewTime;
@@ -1429,7 +1434,7 @@ public static class Loader {
                     else throw new Exception("The Freeview listings couldn't be downloaded: " + e.Message);
                 }
             }
-            if (force || !Fresh(cj, 24)) { try { Download(Listings.ChannelsUrl, cj, h => h.TrimStart().StartsWith("{")); } catch { } }
+            if (force || !Fresh(cj, 24)) { try { Download(Listings.ChannelsUrl, cj, h => h.TrimStart().StartsWith("{")); } catch (Exception e) { job.LogOnly.Add("Couldn't update the Freeview channel list (the copy already there is used): " + e.Message); } }
             if (force || !Fresh(sv, 24)) {
                 job.Status = "Getting Sky's channel list...";
                 try { Download(Listings.SkyServicesUrl, sv, h => h.Contains("services")); }
@@ -1444,6 +1449,7 @@ public static class Loader {
                 catch (Exception e) { job.SkyProblem = e.Message; }
             }
             Listings.ApplyChannelInfo(list, File.Exists(cj) ? File.ReadAllText(cj, Encoding.UTF8) : null, services);
+            if (Listings.ChannelInfoProblem != null) job.LogOnly.Add("Couldn't read the Freeview channel list, so channels keep their plain order and groups: " + Listings.ChannelInfoProblem);
             List<Channel> sky = Listings.SkyChannels(services, list);
 
             var wanted = new HashSet<string>(skySids);
@@ -1468,7 +1474,7 @@ public static class Loader {
             DateTime d;
             string name = Path.GetFileNameWithoutExtension(f);
             if (name.Length >= 8 && DateTime.TryParseExact(name.Substring(0, 8), "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d) && d < today.AddDays(-2)) {
-                try { File.Delete(f); } catch { }
+                try { File.Delete(f); } catch { }  // best effort: an old day's file is tried again next time
             }
         }
         bool failed = false;
@@ -1504,13 +1510,17 @@ public static class Loader {
                 }
             }
         }
+        int unread = 0;
+        string firstUnread = null;
         foreach (Channel c in pick) {
             for (int day = -1; day <= 6; day++) {
                 string f = Path.Combine(sdir, today.AddDays(day).ToString("yyyyMMdd", CultureInfo.InvariantCulture) + "_" + c.SkySid + ".json");
                 if (!File.Exists(f)) continue;
-                try { Listings.AddSkyEvents(File.ReadAllText(f, Encoding.UTF8), c); } catch { }
+                try { Listings.AddSkyEvents(File.ReadAllText(f, Encoding.UTF8), c); }
+                catch (Exception e) { if (++unread == 1) firstUnread = Path.GetFileName(f) + ": " + e.Message; }
             }
         }
+        if (unread > 0) job.LogOnly.Add("Couldn't read " + unread + " saved Sky listings file(s), so those days may be missing; first: " + firstUnread);
     }
 
     public static LogoJob StartLogos(string dir, List<Channel> chans) {
@@ -1529,7 +1539,7 @@ public static class Loader {
                         if (!File.Exists(f) || new FileInfo(f).Length == 0) File.WriteAllBytes(f, GetBytes(c.LogoUrl));
                         ImageSource img = LoadImage(f, 48);
                         if (img != null) { c.Logo = img; Interlocked.Increment(ref job.Loaded); }
-                    } catch { }
+                    } catch { }  // best effort: a logo that can't be fetched is left out and tried again next time
                 });
             } finally { job.Done = true; }
         }, TaskCreationOptions.LongRunning);
@@ -2068,6 +2078,7 @@ function Update-Job {
 }
 
 function Complete-Load($Job) {
+    foreach ($l in @($Job.LogOnly)) { Write-AppLog $l }
     $ui = $script:UI
     if ($Job.Error) {
         Write-AppLog "Load failed: $($Job.Error)"
