@@ -32,7 +32,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "TV Channel Guide v<version>".
 $script:AppName     = 'TV Channel Guide'
-$script:AppVersion  = '1.02'
+$script:AppVersion  = '1.03'
 $script:Description = 'PowerShell/WPF tool for browsing UK TV listings'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/TV-Channel-Guide'
@@ -781,64 +781,130 @@ function Show-About {
 #  Help
 # ---------------------------------------------------------------------------
 $script:HelpText = @'
-WHAT IT DOES
+=== Getting started
+## What it does
 TV Channel Guide shows free UK TV listings for the next week: a grid of channels and times, what's on now and next, a search, favourite channels, reminders, and listings to print.
-
-WHERE THE LISTINGS COME FROM
-Freeview and Freesat channels come from Freeview-EPG, a free project on GitHub that rebuilds its listings three times a day (around 290 TV channels and radio stations, a week ahead). The guide downloads them when you start it if your copy is more than eight hours old, and keeps them, so it opens straight away next time and still works without the internet with what it has.
-Sky channels (Sky Atlantic, Sky Sports, Sky Cinema and the rest) come from the guide on Sky's own website. That isn't an official feed and could change one day; if it stops working, the guide says so and carries on with the Freeview and Freesat listings. Only the Sky channels you tick are fetched.
+## Where the listings come from
+- Freeview and Freesat channels come from Freeview-EPG, a free project on GitHub that rebuilds its listings three times a day (around 290 TV channels and radio stations, a week ahead). The guide downloads them when you start it if your copy is more than eight hours old, and keeps them, so it opens straight away next time and still works without the internet with what it has.
+- Sky channels (Sky Atlantic, Sky Sports, Sky Cinema and the rest) come from the guide on Sky's own website. That isn't an official feed and could change one day; if it stops working, the guide says so and carries on with the Freeview and Freesat listings. Only the Sky channels you tick are fetched.
 Refresh gets everything again now. No account, key or payment is needed.
 
-THE GUIDE
-Channels run down the left and times across the top; the red line is now. Scroll with the mouse wheel (hold Shift to go across), drag the grid with the mouse, or use the scroll bars and the arrow keys. The day buttons jump to the same time on another day, Now comes back to the present, Time... jumps to a time of day, and the - and + buttons make the grid narrower or wider.
-Click a programme to see what it's about on the right. A programme that's on now has a bar showing how far through it is; a bell means a reminder is set.
-
-NOW AND NEXT
+=== The guide
+## The grid
+Channels run down the left and times across the top; the red line is now.
+- Scroll with the mouse wheel (hold Shift to go across), drag the grid with the mouse, or use the scroll bars and the arrow keys.
+- The day buttons jump to the same time on another day, Now comes back to the present, Time... jumps to a time of day, and the - and + buttons make the grid narrower or wider.
+- Click a programme to see what it's about on the right. A programme that's on now has a bar showing how far through it is; a bell means a reminder is set.
+## Now and next
 Every channel with what's on now (and how long is left) and what's on next. Click either one to see more. It keeps itself up to date.
+## Search
+- Type in the find box to find programmes in the next week on the channels in your guide; tick "Search what they're about too" to look in the descriptions as well. Clear empties the box.
+- Other showings (beside a programme) searches for its title, and Show in the guide jumps to the programme in the grid (a reminder's pop-up has the same button).
 
-CHOOSING CHANNELS
-Channels... lists every channel. Tick the ones you want in the guide and untick the rest; Tick all of these and Untick all of these do every channel the list is showing. The first time it starts, the guide asks how you watch (Freeview or Freesat, or Sky) and your TV region; the Your TV button at the top changes them any time (Your region in Channels... changes the region too). On Freeview the channels come in Freeview's order and numbers; on Sky they come in Sky's order and numbers, and the Sky tab in Channels... adds Sky's own channels. Your region gives you your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, with S4C and BBC Two Wales in Wales and BBC Scotland and BBC ALBA in Scotland; until you choose, it shows London's. You can still tick another region's channel as well. Radio, shopping and Irish channels start unticked. The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
-The star makes a channel a favourite: in the Channels window, or the star beside a channel's name in the guide (it shows when the mouse is over the name). Click it again to take it off. Favourites come first in My channels. Show picks My channels, Favourites, or one kind of channel such as Films, Sport or News.
+=== Channels
+## Your TV and region
+The first time it starts, the guide asks how you watch (Freeview or Freesat, or Sky) and your TV region; the Your TV button at the top changes them any time (Your region in Channels... changes the region too).
+- On Freeview the channels come in Freeview's order and numbers; on Sky they come in Sky's order and numbers, and the Sky tab in Channels... adds Sky's own channels.
+- Your region gives you your local BBC One, ITV1 (STV in Scotland, UTV in Northern Ireland) and Channel 4, with S4C and BBC Two Wales in Wales and BBC Scotland and BBC ALBA in Scotland; until you choose, it shows London's. You can still tick another region's channel as well.
+## Choosing channels
+- Channels... lists every channel. Tick the ones you want in the guide and untick the rest; Tick all of these and Untick all of these do every channel the list is showing.
+- Radio, shopping and Irish channels start unticked.
+- The Sky tab lists the Sky channels that aren't on Freeview or Freesat.
+## Favourites
+- The star makes a channel a favourite: in the Channels window, or the star beside a channel's name in the guide (it shows when the mouse is over the name). Click it again to take it off.
+- Favourites come first in My channels.
+- Show picks My channels, Favourites, or one kind of channel such as Films, Sport or News.
 
-SEARCH
-Type in the find box to find programmes in the next week on the channels in your guide; tick "Search what they're about too" to look in the descriptions as well. Clear empties the box. Other showings (beside a programme) searches for its title, and Show in the guide jumps to the programme in the grid (a reminder's pop-up has the same button).
+=== Reminders and printing
+## Reminders
+- Remind me... sets a reminder for one showing, or for every showing of a programme on that channel.
+- A reminder pops up a few minutes before the programme starts (the Reminders tab sets how many) while TV Channel Guide is open, even when it's minimised.
+- The Reminders tab lists them; Remove takes one off, and Don't remind me (beside a programme) does the same.
+## Printing
+- Print... prints a day's listings for your favourites or the channels in your guide, for the whole day or from the morning, afternoon or evening, in two columns, with or without what each programme is about.
+- Save as a web page... makes the same listing as a page you can keep, print later or send.
 
-REMINDERS
-Remind me... sets a reminder for one showing, or for every showing of a programme on that channel. A reminder pops up a few minutes before the programme starts (the Reminders tab sets how many) while TV Channel Guide is open, even when it's minimised. The Reminders tab lists them; Remove takes one off, and Don't remind me (beside a programme) does the same.
-
-PRINTING
-Print... prints a day's listings for your favourites or the channels in your guide, for the whole day or from the morning, afternoon or evening, in two columns, with or without what each programme is about. Save as a web page... makes the same listing as a page you can keep, print later or send.
-
-LOOK
+=== More
+## Look
 The Look button switches between Light, Dark and the same as Windows, from the next start.
-
-WHERE YOUR SETTINGS ARE KEPT
+## Where your settings are kept
 Everything is kept in %APPDATA%\TV Channel Guide on this PC: settings.json (channels, favourites and the window), reminders.json, the downloaded listings in Listings and the channel logos in Logos. About shows the full path.
 '@
 
 function Show-Help {
+    <# Help, one page per topic (buttons along the top). -Topic opens a page, such as More. #>
+    param([string]$Topic = 'Getting started', $Owner = $script:Window)
     $x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="720" Height="660" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
-        FontFamily="Segoe UI" FontSize="13.5" Background="{Card}" Foreground="{Ink}">
+        Width="1100" Height="880" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI" FontSize="14.5" Background="{Card}" Foreground="{Ink}">
   <Window.Resources>
 STYLES
   </Window.Resources>
-  <DockPanel Margin="22,18,22,16">
+  <DockPanel Margin="24,18,24,16">
+    <WrapPanel x:Name="HelpTabs" DockPanel.Dock="Top" Margin="0,0,0,14"/>
     <Button x:Name="HelpClose" DockPanel.Dock="Bottom" Content="Close" HorizontalAlignment="Right" MinWidth="80" Margin="0,14,0,0" IsCancel="True" IsDefault="True"/>
-    <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="HelpText" TextWrapping="Wrap" LineHeight="21" Margin="0,0,10,0"/></ScrollViewer>
+    <Border BorderBrush="{Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+      <ScrollViewer x:Name="HelpScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="HelpHost" Margin="0,0,14,0" MaxWidth="880" HorizontalAlignment="Left"/></ScrollViewer>
+    </Border>
   </DockPanel>
 </Window>
-'@
-    $w = New-XamlWindow $x.Replace('STYLES', $script:Styles) $script:Window
+'@.Replace('STYLES', $script:Styles)
+    $w = New-XamlWindow $x $Owner
     $w.Title = "$script:AppName Help"
-    $tb = $w.FindName('HelpText')
+    $pages = [ordered]@{}
+    $name = ''
     foreach ($line in ($script:HelpText -split "`r?`n")) {
-        if ($tb.Inlines.Count) { $tb.Inlines.Add((New-Object Windows.Documents.LineBreak)) }
-        $run = New-Object Windows.Documents.Run $line
-        if ($line -cmatch '^[A-Z][A-Z ,?]+$') { $run.FontWeight = 'SemiBold'; $run.Foreground = Get-Brush 'Accent' }
-        $tb.Inlines.Add($run)
+        if ($line -match '^=== (.+)$') { $name = $Matches[1]; $pages[$name] = New-Object System.Collections.Generic.List[string]; continue }
+        if ($name) { $pages[$name].Add($line) }
     }
+    $state = @{ Window = $w; Pages = $pages; Host = $w.FindName('HelpHost'); Scroll = $w.FindName('HelpScroll'); Tabs = $w.FindName('HelpTabs'); Buttons = @{} }
+    $state.Show = {
+        param($st, [string]$Page)
+        $hostPanel = $st.Host
+        $hostPanel.Children.Clear()
+        foreach ($k in $st.Buttons.Keys) {
+            $b = $st.Buttons[$k]
+            if ($k -eq $Page) { $b.Style = $st.Window.FindResource('Accent') } else { $b.ClearValue([Windows.FrameworkElement]::StyleProperty) }
+        }
+        $title = New-Object Windows.Controls.TextBlock
+        $title.Text = $Page; $title.FontSize = 22; $title.FontWeight = 'SemiBold'; $title.Margin = '0,0,0,4'
+        [void]$hostPanel.Children.Add($title)
+        foreach ($line in $st.Pages[$Page]) {
+            if (-not $line.Trim()) { continue }
+            $tb = New-Object Windows.Controls.TextBlock
+            $tb.TextWrapping = 'Wrap'; $tb.LineHeight = 22
+            if ($line -match '^## (.+)$') {
+                $tb.Text = $Matches[1]; $tb.FontWeight = 'SemiBold'; $tb.FontSize = 16; $tb.Foreground = Get-Brush 'Accent'; $tb.Margin = '0,16,0,6'
+                [void]$hostPanel.Children.Add($tb); continue
+            }
+            $mark = ''
+            if ($line -match '^(\d+)\. (.+)$') { $mark = "$($Matches[1])."; $line = $Matches[2] }
+            elseif ($line -match '^- (.+)$') { $mark = [string][char]0x2022; $line = $Matches[1] }
+            if ($mark) {
+                $row = New-Object Windows.Controls.DockPanel
+                $row.Margin = '6,2,0,4'
+                $m = New-Object Windows.Controls.TextBlock
+                $m.Text = $mark; $m.Width = 26; $m.Foreground = Get-Brush 'Accent'; $m.FontWeight = 'SemiBold'; $m.LineHeight = 22
+                [Windows.Controls.DockPanel]::SetDock($m, 'Left')
+                $tb.Text = $line
+                [void]$row.Children.Add($m); [void]$row.Children.Add($tb)
+                [void]$hostPanel.Children.Add($row); continue
+            }
+            $tb.Text = $line; $tb.Margin = '0,0,0,6'
+            [void]$hostPanel.Children.Add($tb)
+        }
+        $st.Scroll.ScrollToTop()
+    }
+    foreach ($p in $pages.Keys) {
+        $b = New-Object Windows.Controls.Button
+        $b.Content = $p; $b.Margin = '0,0,8,8'; $b.MinWidth = 90; $b.Tag = @{ St = $state; Page = $p }
+        $b.Add_Click({ & $this.Tag.St.Show $this.Tag.St $this.Tag.Page })
+        $state.Buttons[$p] = $b
+        [void]$state.Tabs.Children.Add($b)
+    }
+    if (-not $pages.Contains($Topic)) { $Topic = @($pages.Keys)[0] }
+    & $state.Show $state $Topic
     $w.FindName('HelpClose').Add_Click({ [Windows.Window]::GetWindow($this).Close() })
     [void]$w.ShowDialog()
 }
